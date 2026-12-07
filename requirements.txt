@@ -1,0 +1,6 @@
+streamlit
+numpy
+sympy
+scipy
+matplotlib
+plotly
