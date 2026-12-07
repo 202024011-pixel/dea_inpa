@@ -11,17 +11,18 @@ import re
 
 st.set_page_config(
     page_title="Smart Calculus with Python",
-    page_icon="📐",
+    page_icon="∫",
     layout="wide"
 )
 
-# --- FUNGSI MEMBACA & MEMECAH ISI FILE WORD PER BAB ---
+NAMA_FILE_WORD = "TAS PEMKOM DIP.docx"
+
+# --- FUNGSI MEMBACA & MEMECAH FILE WORD PER BAB (MULAI BAB 1, TANPA PENGANTAR) ---
 @st.cache_data
 def load_word_chapters(file_path):
     doc = docx.Document(file_path)
     chapters = {}
-    current_bab = "0. Pengantar & Orientasi Buku"
-    chapters[current_bab] = []
+    current_bab = None
 
     for child in doc.element.body.iterchildren():
         if isinstance(child, CT_P):
@@ -29,13 +30,12 @@ def load_word_chapters(file_path):
             text = para.text.strip()
             if not text:
                 continue
-            # Deteksi judul Bab (Bab 1 sampai Bab 30)
             if re.match(r"^(BAB|Bab)\s+\d+", text):
                 current_bab = text
                 chapters[current_bab] = []
-            else:
+            elif current_bab is not None:
                 chapters[current_bab].append(("text", text, para.style.name))
-        elif isinstance(child, CT_Tbl):
+        elif isinstance(child, CT_Tbl) and current_bab is not None:
             table = Table(child, doc)
             for row in table.rows:
                 cell_texts = [cell.text.strip() for cell in row.cells if cell.text.strip()]
@@ -43,77 +43,98 @@ def load_word_chapters(file_path):
                     chapters[current_bab].append(("code", "\n".join(cell_texts), ""))
     return chapters
 
-# --- SIDEBAR NAVIGASI UTAMA ---
-st.sidebar.title("📐 Smart Calculus")
-st.sidebar.caption("Interactive Learning Dashboard • Pendidikan Matematika UKSW")
+def get_bab_number(judul_bab):
+    match = re.search(r"\d+", judul_bab)
+    return int(match.group()) if match else 0
 
-menu = st.sidebar.selectbox(
-    "Navigasi Menu Utama:",
+# --- SIDEBAR NAVIGATION (15 MENU WAJIB TAS) ---
+st.sidebar.markdown("## ∫ SMART CALCULUS")
+st.sidebar.caption("WITH PYTHON · Digital Learning Platform\nFostering Creative Minority — UKSW")
+st.sidebar.markdown("---")
+
+menu = st.sidebar.radio(
+    "NAVIGATION",
     [
-        "1. Home",
-        "2. Learning Materials (Bab 1 - 30)",
-        "3. Function & Parameter Explorer",
-        "4. Interactive Visualization (2D & 3D)",
-        "5. Calculus Simulator & Numerical Lab",
-        "6. Real-Life Applications",
-        "7. Practice, Quiz & Feedback",
-        "8. References & About Developer"
+        "Home",
+        "Learning Materials",
+        "Mathematical Equations",
+        "Worked Examples",
+        "Function Explorer",
+        "Interactive Visualization",
+        "Calculus Simulator",
+        "Parameter Exploration",
+        "Numerical Laboratory",
+        "Python Code",
+        "Real-Life Applications",
+        "Practice and Quiz",
+        "Learning Feedback",
+        "References",
+        "About Developer"
     ]
 )
 
-NAMA_FILE_WORD = "TAS PEMKOM DIP.docx"
+# Simpan skor kuis di session_state agar terbaca di menu Learning Feedback
+if "quiz_score" not in st.session_state:
+    st.session_state["quiz_score"] = None
+if "quiz_answers" not in st.session_state:
+    st.session_state["quiz_answers"] = {}
 
 # ==============================================================================
 # 1. HOME
 # ==============================================================================
-if menu == "1. Home":
+if menu == "Home":
     st.title("🎓 SMART CALCULUS WITH PYTHON")
     st.subheader("From Mathematical Theory to Coding, Visualization, and Interactive Learning")
-    st.markdown(
-        "Selamat datang di dashboard pembelajaran **Smart Calculus with Python**. "
-        "Media pembelajaran interaktif ini mengintegrasikan **30 Bab materi Kalkulus** dari buku modul "
-        "dengan komputasi Python (NumPy, SymPy, Plotly) secara visual, analitik, dan numerik[cite: 363, 365]."
+    st.write(
+        "Platform pembelajaran interaktif kalkulus berbasis komputasi Python. "
+        "Dirancang untuk menjembatani konsep matematika analitik, algoritma komputasi, "
+        "visualisasi grafik 2D/3D, serta penerapan kalkulus dalam kehidupan nyata."
     )
 
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        st.info("### 📚 5 Bagian Utama (Bab 1–30)\nFondasi Komputasi, Kalkulus Diferensial, Kalkulus Integral, Kalkulus Lanjut, hingga Inovasi Pembelajaran[cite: 363, 364].")
-    with col2:
-        st.success("### 📊 Visualisasi & Simulasi\nEksplorasi grafik 2D, permukaan 3D, limit, turunan, integral, serta perbandingan metode numerik[cite: 365].")
-    with col3:
-        st.warning("### 🧠 Aplikasi Nyata & Evaluasi\nSimulasi gerak parabola, pertumbuhan populasi, Gradient Descent AI, serta kuis interaktif[cite: 365, 366].")
-
-    st.divider()
-    st.markdown("**Identitas Pengembang:** Dea Indah Parwati — Program Studi S1 Pendidikan Matematika, Universitas Kristen Satya Wacana (UKSW).")
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        st.info("### 📚 5 Bagian & 30 Bab\nMateri terstruktur dari Fondasi Komputasi, Diferensial, Integral, Kalkulus Lanjut, hingga Inovasi Pembelajaran.")
+    with c2:
+        st.success("### 📊 Visualisasi & Simulasi\nEksplorasi fungsi, garis singgung, luas integral, permukaan 3D, serta laboratorium numerik.")
+    with c3:
+        st.warning("### 💻 Integrasi Python\nDilengkapi potongan kode Python siap jalankan, studi kasus nyata, serta evaluasi mandiri.")
 
 # ==============================================================================
-# 2. LEARNING MATERIALS (MATERI LENGKAP BAB 1 - 30 DARI WORD)
+# 2. LEARNING MATERIALS (5 BAGIAN EXPANDER + PILIH BAB -> MUNCUL MATERI WORD)
 # ==============================================================================
-elif menu == "2. Learning Materials (Bab 1 - 30)":
+elif menu == "Learning Materials":
+    st.title("Learning Materials")
+    st.write("Materi disusun mengikuti lima bagian dan 30 bab buku *Smart Calculus with Python*. Pilih bagian di bawah ini lalu klik bab yang ingin dipelajari:")
+
     try:
         data_bab = load_word_chapters(NAMA_FILE_WORD)
         daftar_bab = list(data_bab.keys())
 
-        pilihan_bab = st.sidebar.selectbox("Pilih Bab (Bab 1 - 30):", daftar_bab)
-        filter_tampilan = st.sidebar.radio(
-            "Filter Konten Bab:",
-            ["Semua Komponen Lengkap", "Hanya Materi & Persamaan", "Hanya Kode Python"]
-        )
+        # Kelompokkan bab ke 5 bagian utama sesuai struktur buku
+        bagian_groups = {
+            "Bagian I · Fondasi Matematika dan Komputasi (Bab 1 – 5)": [b for b in daftar_bab if 1 <= get_bab_number(b) <= 5],
+            "Bagian II · Kalkulus Diferensial (Bab 6 – 11)": [b for b in daftar_bab if 6 <= get_bab_number(b) <= 11],
+            "Bagian III · Kalkulus Integral (Bab 12 – 17)": [b for b in daftar_bab if 12 <= get_bab_number(b) <= 17],
+            "Bagian IV · Kalkulus Lanjut & Multivariabel (Bab 18 – 24)": [b for b in daftar_bab if 18 <= get_bab_number(b) <= 24],
+            "Bagian V · Inovasi Pembelajaran Kalkulus (Bab 25 – 30)": [b for b in daftar_bab if get_bab_number(b) >= 25]
+        }
 
-        st.title(pilihan_bab)
-        st.caption("Sumber: Modul Buku Smart Calculus with Python (TAS PEMKOM DIP.docx)")
+        for nama_bagian, list_bab_bagian in bagian_groups.items():
+            with st.expander(nama_bagian, expanded=(nama_bagian.startswith("Bagian I"))):
+                if list_bab_bagian:
+                    for judul in list_bab_bagian:
+                        if st.button(f"📖 {judul}", key=f"btn_{judul}", use_container_width=True):
+                            st.session_state["selected_bab"] = judul
+                else:
+                    st.caption("Bab pada bagian ini belum terdeteksi di dokumen.")
+
         st.divider()
 
-        konten_bab = data_bab[pilihan_bab]
-        if not konten_bab:
-            st.warning("Belum ada konten terbaca pada bab ini.")
-        else:
-            for tipe, konten, style in konten_bab:
-                if filter_tampilan == "Hanya Materi & Persamaan" and tipe == "code":
-                    continue
-                if filter_tampilan == "Hanya Kode Python" and tipe != "code":
-                    continue
-
+        # Tampilkan isi materi bab yang dipilih pengguna
+        bab_aktif = st.session_state.get("selected_bab", daftar_bab[0] if daftar_bab else None)
+        if bab_aktif and bab_aktif in data_bab:
+            st.header(bab_aktif)
+            for tipe, konten, style in data_bab[bab_aktif]:
                 if tipe == "code":
                     st.code(konten, language="python")
                 else:
@@ -126,221 +147,295 @@ elif menu == "2. Learning Materials (Bab 1 - 30)":
         st.error(f"Gagal memuat file `{NAMA_FILE_WORD}`: {e}")
 
 # ==============================================================================
-# 3. FUNCTION & PARAMETER EXPLORER
+# 3. MATHEMATICAL EQUATIONS (PILIH KELOMPOK KONSEP -> MUNCUL RUMUS)
 # ==============================================================================
-elif menu == "3. Function & Parameter Explorer":
-    st.title("🔍 Function & Parameter Explorer")
-    st.write("Eksplorasi perilaku fungsi matematika dengan mengubah parameter $a$, $b$, dan $c$ secara real-time[cite: 365].")
+elif menu == "Mathematical Equations":
+    st.title("Mathematical Equations")
+    st.write("Kumpulan rumus dasar yang menjadi landasan eksplorasi kalkulus.")
 
-    jenis = st.selectbox("Pilih Jenis Fungsi:", ["Polinomial / Kuadrat", "Trigonometri", "Eksponensial & Logaritma"])
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        a = st.slider("Parameter a (Amplitudo / Kelengkungan):", -5.0, 5.0, 1.0, 0.1)
-    with col2:
-        b = st.slider("Parameter b (Frekuensi / Kemiringan):", -5.0, 5.0, 1.0, 0.1)
-    with col3:
-        c = st.slider("Parameter c (Pergeseran Vertikal):", -10.0, 10.0, 0.0, 0.5)
+    kelompok = st.selectbox(
+        "Kelompok konsep",
+        ["Fungsi dan limit", "Turunan", "Integral", "Deret Taylor", "Multivariabel"]
+    )
 
-    x = np.linspace(-10, 10, 500)
-    if jenis == "Polinomial / Kuadrat":
-        y = a * x**2 + b * x + c
-        rumus = f"f(x) = {a}x^2 + ({b})x + ({c})"
-    elif jenis == "Trigonometri":
-        y = a * np.sin(b * x) + c
-        rumus = f"f(x) = {a}\\sin({b}x) + ({c})"
-    else:
-        y = a * np.exp(0.3 * b * x) + c
-        rumus = f"f(x) = {a}e^{{0.3({b})x}} + ({c})"
+    if kelompok == "Fungsi dan limit":
+        st.subheader("Definisi Limit & Kekontinuan")
+        st.latex(r"\lim_{x \to c} f(x) = L \iff \forall \varepsilon > 0, \exists \delta > 0 \text{ sehingga } 0 < |x - c| < \delta \implies |f(x) - L| < \varepsilon")
+        st.latex(r"\lim_{x \to 0} \frac{\sin x}{x} = 1, \qquad \lim_{x \to \infty} \left(1 + \frac{1}{x}\right)^x = e")
+    elif kelompok == "Turunan":
+        st.subheader("Definisi Turunan & Aturan Diferensiasi")
+        st.latex(r"f'(x) = \lim_{h \to 0} \frac{f(x+h) - f(x)}{h}")
+        st.latex(r"\frac{d}{dx}[u(x)v(x)] = u'(x)v(x) + u(x)v'(x), \qquad \frac{d}{dx}[f(g(x))] = f'(g(x)) \cdot g'(x)")
+    elif kelompok == "Integral":
+        st.subheader("Jumlah Riemann & Teorema Dasar Kalkulus")
+        st.latex(r"\int_a^b f(x)\,dx = \lim_{n \to \infty} \sum_{i=1}^n f(x_i^*) \Delta x, \qquad \Delta x = \frac{b-a}{n}")
+        st.latex(r"\int_a^b f(x)\,dx = F(b) - F(a) \quad \text{dengan } F'(x) = f(x)")
+    elif kelompok == "Deret Taylor":
+        st.subheader("Ekspansi Deret Taylor & Maclaurin")
+        st.latex(r"f(x) = \sum_{n=0}^{\infty} \frac{f^{(n)}(a)}{n!}(x - a)^n = f(a) + f'(a)(x-a) + \frac{f''(a)}{2!}(x-a)^2 + \cdots")
+    elif kelompok == "Multivariabel":
+        st.subheader("Turunan Parsial & Gradien")
+        st.latex(r"\frac{\partial f}{\partial x} = \lim_{h \to 0} \frac{f(x+h, y) - f(x, y)}{h}, \qquad \nabla f(x, y) = \left\langle \frac{\partial f}{\partial x}, \frac{\partial f}{\partial y} \right\rangle")
 
-    st.latex(rumus)
-    fig = go.Figure(go.Scatter(x=x, y=y, mode="lines", line=dict(width=3, color="#00CC96")))
-    fig.update_layout(template="plotly_dark", xaxis_title="x", yaxis_title="f(x)", height=450)
-    st.plotly_chart(fig, use_container_width=True)
+    st.caption("Rumus ditampilkan sebagai ringkasan. Penurunan dan pembahasan lengkap mengikuti bab terkait pada buku.")
 
 # ==============================================================================
-# 4. INTERACTIVE VISUALIZATION (2D & 3D)
+# 4. WORKED EXAMPLES
 # ==============================================================================
-elif menu == "4. Interactive Visualization (2D & 3D)":
-    st.title("📊 Interactive Visualization (2D & 3D)")
-    tab2d, tab3d = st.tabs(["Kurva 2D & Garis Singgung", "Permukaan 3D (Kalkulus Multivariabel)"])
+elif menu == "Worked Examples":
+    st.title("Worked Examples")
+    st.write("Pilih topik untuk melihat contoh soal dan penyelesaian analitis maupun komputasional:")
+
+    topik_contoh = st.selectbox(
+        "Pilih Topik Contoh Soal:",
+        ["1. Limit & Kekontinuan", "2. Turunan & Garis Singgung", "3. Integral Tentu & Luas Daerah", "4. Turunan Parsial"]
+    )
+
+    if topik_contoh == "1. Limit & Kekontinuan":
+        st.markdown("**Soal:** Tentukan nilai dari $\\lim_{x \\to 2} \\frac{x^2 - 4}{x - 2}$.")
+        st.markdown("**Penyelesaian Analitis:**")
+        st.latex(r"\lim_{x \to 2} \frac{x^2 - 4}{x - 2} = \lim_{x \to 2} \frac{(x - 2)(x + 2)}{x - 2} = \lim_{x \to 2} (x + 2) = 4")
+    elif topik_contoh == "2. Turunan & Garis Singgung":
+        st.markdown("**Soal:** Tentukan gradien garis singgung kurva $f(x) = x^3 - 3x + 1$ di titik $x = 2$.")
+        st.latex(r"f'(x) = 3x^2 - 3 \implies m = f'(2) = 3(2)^2 - 3 = 9")
+    elif topik_contoh == "3. Integral Tentu & Luas Daerah":
+        st.markdown("**Soal:** Hitung luas daerah di bawah kurva $f(x) = 3x^2$ pada interval $[1, 3]$.")
+        st.latex(r"\int_1^3 3x^2\,dx = \Big[x^3\Big]_1^3 = 3^3 - 1^3 = 27 - 1 = 26")
+    elif topik_contoh == "4. Turunan Parsial":
+        st.markdown("**Soal:** Tentukan $\\frac{\\partial f}{\\partial x}$ dan $\\frac{\\partial f}{\\partial y}$ dari $f(x, y) = x^2 y + \\sin(y)$.")
+        st.latex(r"\frac{\partial f}{\partial x} = 2xy, \qquad \frac{\partial f}{\partial y} = x^2 + \cos(y)")
+
+# ==============================================================================
+# 5. FUNCTION EXPLORER
+# ==============================================================================
+elif menu == "Function Explorer":
+    st.title("Function Explorer")
+    fungsi_input = st.text_input("Masukkan ekspresi fungsi f(x):", value="sin(x) + 0.5*x")
+    x_min, x_max = st.slider("Rentang domain x:", -20.0, 20.0, (-10.0, 10.0))
+
+    try:
+        xs = sp.Symbol("x")
+        expr = sp.sympify(fungsi_input)
+        f_num = sp.lambdify(xs, expr, "numpy")
+        x_vals = np.linspace(x_min, x_max, 500)
+        y_vals = f_num(x_vals)
+
+        st.latex(f"f(x) = {sp.latex(expr)}")
+        fig = go.Figure(go.Scatter(x=x_vals, y=y_vals, mode="lines", line=dict(width=3)))
+        fig.update_layout(xaxis_title="x", yaxis_title="f(x)", height=450)
+        st.plotly_chart(fig, use_container_width=True)
+    except Exception as e:
+        st.error(f"Ekspresi fungsi tidak valid: {e}")
+
+# ==============================================================================
+# 6. INTERACTIVE VISUALIZATION
+# ==============================================================================
+elif menu == "Interactive Visualization":
+    st.title("Interactive Visualization (2D & 3D)")
+    tab2d, tab3d = st.tabs(["Grafik 2D & Garis Singgung", "Permukaan 3D Multivariabel"])
 
     with tab2d:
-        fungsi_2d = st.text_input("Masukkan fungsi f(x):", value="x**3 - 3*x")
+        f_str = st.text_input("Fungsi f(x):", value="x**3 - 3*x")
         x0 = st.slider("Titik singgung x₀:", -3.0, 3.0, 1.0, 0.1)
         try:
             xs = sp.Symbol("x")
-            expr = sp.sympify(fungsi_2d)
+            expr = sp.sympify(f_str)
             d_expr = sp.diff(expr, xs)
             f_num = sp.lambdify(xs, expr, "numpy")
             df_num = sp.lambdify(xs, d_expr, "numpy")
 
-            x_val = np.linspace(-4, 4, 400)
-            y_val = f_num(x_val)
+            xv = np.linspace(-4, 4, 400)
+            yv = f_num(xv)
             y0 = float(f_num(x0))
             m = float(df_num(x0))
-            tangent = m * (x_val - x0) + y0
 
             fig = go.Figure()
-            fig.add_trace(go.Scatter(x=x_val, y=y_val, name="f(x)"))
-            fig.add_trace(go.Scatter(x=x_val, y=tangent, name=f"Garis Singgung (m={m:.2f})", line=dict(dash="dash")))
+            fig.add_trace(go.Scatter(x=xv, y=yv, name="f(x)"))
+            fig.add_trace(go.Scatter(x=xv, y=m*(xv - x0) + y0, name=f"Garis Singgung (m={m:.2f})", line=dict(dash="dash")))
             fig.add_trace(go.Scatter(x=[x0], y=[y0], mode="markers", marker=dict(size=10, color="red"), name="Titik Singgung"))
-            fig.update_layout(template="plotly_dark", height=450)
             st.plotly_chart(fig, use_container_width=True)
         except Exception as e:
-            st.error(f"Error fungsi: {e}")
+            st.error(f"Error: {e}")
 
     with tab3d:
-        fungsi_3d = st.text_input("Masukkan fungsi f(x, y):", value="sin(x)*cos(y)")
+        f3_str = st.text_input("Fungsi f(x, y):", value="sin(x)*cos(y)")
         try:
             xs, ys = sp.symbols("x y")
-            expr3d = sp.sympify(fungsi_3d)
-            f3d = sp.lambdify((xs, ys), expr3d, "numpy")
+            expr3 = sp.sympify(f3_str)
+            f3 = sp.lambdify((xs, ys), expr3, "numpy")
             g = np.linspace(-4, 4, 60)
             X, Y = np.meshgrid(g, g)
-            Z = f3d(X, Y)
-            fig3d = go.Figure(data=[go.Surface(z=Z, x=X, y=Y, colorscale="Viridis")])
-            fig3d.update_layout(template="plotly_dark", height=520)
-            st.plotly_chart(fig3d, use_container_width=True)
+            fig3 = go.Figure(data=[go.Surface(z=f3(X, Y), x=X, y=Y, colorscale="Viridis")])
+            fig3.update_layout(height=520)
+            st.plotly_chart(fig3, use_container_width=True)
         except Exception as e:
-            st.error(f"Error fungsi 3D: {e}")
+            st.error(f"Error: {e}")
 
 # ==============================================================================
-# 5. CALCULUS SIMULATOR & NUMERICAL LAB
+# 7. CALCULUS SIMULATOR
 # ==============================================================================
-elif menu == "5. Calculus Simulator & Numerical Lab":
-    st.title("🧮 Calculus Simulator & Numerical Laboratory")
-    tab_sim, tab_num = st.tabs(["Simulasi Analitik & Simbolik", "Perbandingan Metode Integral Numerik"])
-
-    with tab_sim:
-        eks = st.text_input("Fungsi f(x):", value="x**2 * exp(x)")
-        try:
-            x = sp.Symbol("x")
-            f = sp.sympify(eks)
-            st.latex(f"f(x) = {sp.latex(f)}")
-            st.latex(f"f'(x) = {sp.latex(sp.diff(f, x))}")
-            st.latex(rf"\int f(x)\,dx = {sp.latex(sp.integrate(f, x))} + C")
-        except Exception as e:
-            st.error(f"Input tidak valid: {e}")
-
-    with tab_num:
-        st.subheader("Analisis Galat: Jumlah Riemann vs Aturan Trapesium vs Simpson")
-        n_partisi = st.slider("Jumlah partisi (n):", 4, 100, 10, 2)
-        # Integral eksak dari sin(x) pada [0, pi] adalah 2.0
-        a_int, b_int = 0.0, np.pi
-        eksak = 2.0
-        x_grid = np.linspace(a_int, b_int, n_partisi + 1)
-        y_grid = np.sin(x_grid)
-        dx = (b_int - a_int) / n_partisi
-
-        riemann_kiri = np.sum(y_grid[:-1]) * dx
-        trapesium = np.trapezoid(y_grid, x_grid) if hasattr(np, "trapezoid") else np.trapz(y_grid, x_grid)
-
-        col1, col2, col3 = st.columns(3)
-        col1.metric("Nilai Eksak ∫sin(x)dx [0,π]", f"{eksak:.6f}")
-        col2.metric("Riemann Kiri", f"{riemann_kiri:.6f}", f"Galat: {abs(eksak - riemann_kiri):.6f}")
-        col3.metric("Aturan Trapesium", f"{trapesium:.6f}", f"Galat: {abs(eksak - trapesium):.6f}")
+elif menu == "Calculus Simulator":
+    st.title("Calculus Simulator")
+    eks = st.text_input("Masukkan fungsi f(x):", value="x**2 * exp(x)")
+    c_lim = st.number_input("Titik pendekatan limit (c):", value=1.0)
+    try:
+        x = sp.Symbol("x")
+        f = sp.sympify(eks)
+        st.latex(f"f(x) = {sp.latex(f)}")
+        st.latex(rf"\lim_{{x \to {c_lim}}} f(x) = {sp.latex(sp.limit(f, x, c_lim))}")
+        st.latex(f"f'(x) = {sp.latex(sp.diff(f, x))}")
+        st.latex(rf"\int f(x)\,dx = {sp.latex(sp.integrate(f, x))} + C")
+    except Exception as e:
+        st.error(f"Input tidak valid: {e}")
 
 # ==============================================================================
-# 6. REAL-LIFE APPLICATIONS
+# 8. PARAMETER EXPLORATION
 # ==============================================================================
-elif menu == "6. Real-Life Applications":
-    st.title("🌍 Real-Life Applications of Calculus")
-    app_choice = st.selectbox(
-        "Pilih Studi Kasus:",
-        ["1. Gerak Parabola (Kinematika)", "2. Pertumbuhan Populasi (Persamaan Diferensial)", "3. Gradient Descent pada AI"]
-    )
+elif menu == "Parameter Exploration":
+    st.title("Parameter Exploration")
+    st.write("Amati pengaruh perubahan parameter $a$, $b$, dan $c$ terhadap bentuk kurva $f(x) = a \\sin(bx) + c$:")
+    c1, c2, c3 = st.columns(3)
+    a = c1.slider("Amplitudo (a):", -5.0, 5.0, 2.0, 0.1)
+    b = c2.slider("Frekuensi (b):", 0.5, 5.0, 1.0, 0.1)
+    c = c3.slider("Pergeseran Vertikal (c):", -5.0, 5.0, 0.0, 0.1)
 
-    if app_choice == "1. Gerak Parabola (Kinematika)":
-        v0 = st.slider("Kecepatan awal v₀ (m/s):", 5, 50, 25)
-        sudut = st.slider("Sudut elevasi θ (derajat):", 10, 80, 45)
-        g = 9.8
-        rad = np.radians(sudut)
-        t_total = (2 * v0 * np.sin(rad)) / g
-        t = np.linspace(0, t_total, 200)
-        x_pos = v0 * np.cos(rad) * t
-        y_pos = v0 * np.sin(rad) * t - 0.5 * g * t**2
-
-        st.write(f"**Waktu tempuh:** {t_total:.2f} detik | **Jarak terjauh:** {max(x_pos):.2f} m | **Tinggi maksimum:** {max(y_pos):.2f} m")
-        fig = go.Figure(go.Scatter(x=x_pos, y=y_pos, mode="lines", line=dict(width=3)))
-        fig.update_layout(template="plotly_dark", xaxis_title="Jarak (m)", yaxis_title="Ketinggian (m)")
-        st.plotly_chart(fig, use_container_width=True)
-
-    elif app_choice == "2. Pertumbuhan Populasi (Persamaan Diferensial)":
-        P0 = st.number_input("Populasi Awal (P₀):", value=100)
-        r = st.slider("Laju Pertumbuhan (r):", 0.01, 0.50, 0.12)
-        t = np.linspace(0, 30, 200)
-        P = P0 * np.exp(r * t)
-        fig = go.Figure(go.Scatter(x=t, y=P, mode="lines"))
-        fig.update_layout(template="plotly_dark", xaxis_title="Waktu (t)", yaxis_title="Populasi P(t)")
-        st.plotly_chart(fig, use_container_width=True)
-
-    elif app_choice == "3. Gradient Descent pada AI":
-        lr = st.slider("Learning Rate (α):", 0.01, 0.9, 0.1)
-        steps = st.slider("Jumlah Iterasi:", 5, 40, 15)
-        # Minimasi f(w) = w^2 + 2
-        w = 4.0
-        history_w, history_loss = [w], [w**2 + 2]
-        for _ in range(steps):
-            grad = 2 * w
-            w = w - lr * grad
-            history_w.append(w)
-            history_loss.append(w**2 + 2)
-
-        w_curve = np.linspace(-4.5, 4.5, 200)
-        fig = go.Figure()
-        fig.add_trace(go.Scatter(x=w_curve, y=w_curve**2 + 2, name="Loss Function L(w) = w² + 2"))
-        fig.add_trace(go.Scatter(x=history_w, y=history_loss, mode="lines+markers", name="Langkah Gradient Descent"))
-        fig.update_layout(template="plotly_dark", xaxis_title="Bobot (w)", yaxis_title="Loss L(w)")
-        st.plotly_chart(fig, use_container_width=True)
+    x = np.linspace(-2*np.pi, 2*np.pi, 500)
+    y = a * np.sin(b * x) + c
+    st.latex(f"f(x) = {a}\\sin({b}x) + ({c})")
+    fig = go.Figure(go.Scatter(x=x, y=y, mode="lines"))
+    st.plotly_chart(fig, use_container_width=True)
 
 # ==============================================================================
-# 7. PRACTICE, QUIZ & LEARNING FEEDBACK
+# 9. NUMERICAL LABORATORY
 # ==============================================================================
-elif menu == "7. Practice, Quiz & Feedback":
-    st.title("📝 Practice, Quiz & Learning Feedback")
-    st.write("Uji pemahamanmu mengenai konsep turunan, integral, dan implementasi Python:")
+elif menu == "Numerical Laboratory":
+    st.title("Numerical Laboratory")
+    st.subheader("Perbandingan Metode Integral Numerik pada ∫ sin(x) dx dari 0 sampai π")
+    n = st.slider("Jumlah partisi (n):", 4, 200, 12, 2)
+    x_grid = np.linspace(0, np.pi, n + 1)
+    y_grid = np.sin(x_grid)
+    dx = np.pi / n
 
-    q1 = st.radio("1. Turunan pertama dari $f(x) = 3x^4 - 2x + 7$ adalah:", ["12x³ - 2", "12x³ - 2x", "3x³ - 2"])
-    q2 = st.radio("2. Fungsi NumPy yang paling umum digunakan untuk membuat partisi domain kontinu secara seragam adalah:", ["np.linspace()", "np.random.rand()", "np.linalg.inv()"])
-    q3 = st.radio("3. Secara geometris, nilai integral tentu $\\int_a^b f(x)\\,dx$ untuk $f(x) \\ge 0$ merepresentasikan:", ["Kemiringan garis singgung", "Luas daerah di bawah kurva pada [a, b]", "Titik belok fungsi"])
+    riemann = np.sum(y_grid[:-1]) * dx
+    trapz = np.trapezoid(y_grid, x_grid) if hasattr(np, "trapezoid") else np.trapz(y_grid, x_grid)
+    eksak = 2.0
 
-    if st.button("Periksa Jawaban & Dapatkan Umpan Balik"):
-        skor = 0
-        if q1 == "12x³ - 2":
-            skor += 1
-        if q2 == "np.linspace()":
-            skor += 1
-        if q3 == "Luas daerah di bawah kurva pada [a, b]":
-            skor += 1
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Nilai Eksak", f"{eksak:.6f}")
+    col2.metric("Riemann Kiri", f"{riemann:.6f}", f"Galat: {abs(eksak - riemann):.6f}")
+    col3.metric("Aturan Trapesium", f"{trapz:.6f}", f"Galat: {abs(eksak - trapz):.6f}")
 
-        st.subheader(f"Skor Kamu: {skor} / 3")
-        if skor == 3:
-            st.success("Luar biasa! Pemahaman konsep kalkulus analitik dan komputasi Python-mu sudah sangat kuat.")
-        elif skor == 2:
-            st.info("Bagus! Sebagian besar konsep sudah dikuasai, periksa kembali satu jawaban yang masih keliru.")
+# ==============================================================================
+# 10. PYTHON CODE (KUMPULAN KODE PYTHON DARI BUKU WORD)
+# ==============================================================================
+elif menu == "Python Code":
+    st.title("Python Code")
+    st.write("Pilih bab untuk menampilkan seluruh skrip Python dari buku modul yang siap disalin dan dijalankan:")
+    try:
+        data_bab = load_word_chapters(NAMA_FILE_WORD)
+        bab_kode = st.selectbox("Pilih Bab:", list(data_bab.keys()))
+        kode_list = [k for tipe, k, _ in data_bab[bab_kode] if tipe == "code"]
+        if kode_list:
+            for idx, kode in enumerate(kode_list, 1):
+                st.markdown(f"**Program {idx}:**")
+                st.code(kode, language="python")
         else:
-            st.warning("Terus berlatih! Pelajari kembali materi pada menu Learning Materials (Bab 1 - 30) dan coba simulasi grafiknya.")
+            st.info("Tidak ada blok tabel kode pada bab ini.")
+    except Exception as e:
+        st.error(f"Gagal membaca kode: {e}")
 
 # ==============================================================================
-# 8. REFERENCES & ABOUT DEVELOPER
+# 11. REAL-LIFE APPLICATIONS
 # ==============================================================================
-elif menu == "8. References & About Developer":
-    col_ref, col_dev = st.columns(2)
-    with col_ref:
-        st.title("📖 References")
-        st.markdown("""
-        1. Stewart, J. (2015). *Calculus: Early Transcendentals* (8th ed.). Cengage Learning.
-        2. Anton, H., Bivens, I., & Davis, S. (2016). *Calculus: Early Transcendentals* (11th ed.). Wiley.
-        3. Johansson, R. (2019). *Numerical Python: Scientific Computing and Data Science Applications with Numpy, SciPy and Matplotlib*. Apress.
-        4. Meurer, A., et al. (2017). SymPy: symbolic computing in Python. *PeerJ Computer Science*, 3, e103.
-        5. Dokumentasi Resmi Streamlit (`https://docs.streamlit.io`).
-        """)
-    with col_dev:
-        st.title("👩‍💻 About Developer")
-        st.markdown("""
-        * **Nama:** Dea Indah Parwati
-        * **Program Studi:** S1 Pendidikan Matematika
-        * **Institusi:** Universitas Kristen Satya Wacana (UKSW)
-        * **Mata Kuliah:** Pemrograman Komputer (TAS)
-        * **Judul Proyek:** *Smart Calculus with Python: From Mathematical Theory to Coding, Visualization, and Interactive Learning*
-        """)
+elif menu == "Real-Life Applications":
+    st.title("Real-Life Applications")
+    studi = st.selectbox("Pilih Simulasi Penerapan:", ["Gerak Parabola", "Gradient Descent pada Artificial Intelligence"])
+
+    if studi == "Gerak Parabola":
+        v0 = st.slider("Kecepatan awal v₀ (m/s):", 5, 50, 20)
+        theta = st.slider("Sudut elevasi θ (derajat):", 10, 80, 45)
+        rad = np.radians(theta)
+        t_max = (2 * v0 * np.sin(rad)) / 9.8
+        t = np.linspace(0, t_max, 200)
+        x = v0 * np.cos(rad) * t
+        y = v0 * np.sin(rad) * t - 0.5 * 9.8 * t**2
+        fig = go.Figure(go.Scatter(x=x, y=y, mode="lines"))
+        fig.update_layout(xaxis_title="Jarak (m)", yaxis_title="Ketinggian (m)")
+        st.plotly_chart(fig, use_container_width=True)
+    else:
+        lr = st.slider("Learning Rate (α):", 0.01, 0.8, 0.15)
+        w = 4.0
+        ws, ls = [w], [w**2]
+        for _ in range(15):
+            w = w - lr * (2 * w)
+            ws.append(w)
+            ls.append(w**2)
+        wc = np.linspace(-4.5, 4.5, 200)
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=wc, y=wc**2, name="Fungsi Biaya L(w) = w²"))
+        fig.add_trace(go.Scatter(x=ws, y=ls, mode="lines+markers", name="Iterasi Gradient Descent"))
+        st.plotly_chart(fig, use_container_width=True)
+
+# ==============================================================================
+# 12. PRACTICE AND QUIZ
+# ==============================================================================
+elif menu == "Practice and Quiz":
+    st.title("Practice and Quiz")
+    q1 = st.radio("1. Turunan pertama dari f(x) = 4x³ - 5x + 2 adalah:", ["12x² - 5", "12x² - 5x", "4x² - 5"])
+    q2 = st.radio("2. Nilai dari ∫₀² 3x² dx adalah:", ["6", "8", "12"])
+    q3 = st.radio("3. Library Python untuk komputasi simbolik (turunan & integral eksak) adalah:", ["SymPy", "Matplotlib", "Pandas"])
+
+    if st.button("Kirim Jawaban"):
+        skor = sum([
+            q1 == "12x² - 5",
+            q2 == "8",
+            q3 == "SymPy"
+        ])
+        st.session_state["quiz_score"] = skor
+        st.session_state["quiz_answers"] = {"q1": q1, "q2": q2, "q3": q3}
+        st.success(f"Jawaban tersimpan! Skor kamu: {skor}/3. Buka menu **Learning Feedback** di sidebar untuk melihat umpan balik detail.")
+
+# ==============================================================================
+# 13. LEARNING FEEDBACK
+# ==============================================================================
+elif menu == "Learning Feedback":
+    st.title("Learning Feedback")
+    skor = st.session_state.get("quiz_score")
+    if skor is None:
+        st.info("Kamu belum mengerjakan kuis. Silakan kerjakan soal pada menu **Practice and Quiz** terlebih dahulu.")
+    else:
+        st.subheader(f"Hasil Evaluasi Pembelajaran: {skor} / 3")
+        ans = st.session_state["quiz_answers"]
+        st.write("1. Turunan polinomial:", "✅ Benar" if ans["q1"] == "12x² - 5" else "❌ Belum tepat — gunakan aturan pangkat d/dx(xⁿ) = n·xⁿ⁻¹.")
+        st.write("2. Integral tentu:", "✅ Benar" if ans["q2"] == "8" else "❌ Belum tepat — antiturunan 3x² adalah x³, sehingga 2³ - 0³ = 8.")
+        st.write("3. Pustaka simbolik Python:", "✅ Benar" if ans["q3"] == "SymPy" else "❌ Belum tepat — SymPy digunakan untuk manipulasi aljabar dan kalkulus simbolik.")
+
+# ==============================================================================
+# 14. REFERENCES
+# ==============================================================================
+elif menu == "References":
+    st.title("References")
+    st.markdown("""
+    1. Stewart, J. (2015). *Calculus: Early Transcendentals* (8th ed.). Cengage Learning.
+    2. Anton, H., Bivens, I., & Davis, S. (2016). *Calculus: Early Transcendentals* (11th ed.). Wiley.
+    3. Johansson, R. (2019). *Numerical Python: Scientific Computing and Data Science Applications with Numpy, SciPy and Matplotlib*. Apress.
+    4. Meurer, A., et al. (2017). SymPy: symbolic computing in Python. *PeerJ Computer Science*, 3, e103.
+    5. Dokumentasi Streamlit (`https://docs.streamlit.io`).
+    """)
+
+# ==============================================================================
+# 15. ABOUT DEVELOPER
+# ==============================================================================
+elif menu == "About Developer":
+    st.title("About Developer")
+    st.markdown("""
+    * **Nama Pengembang:** Dea Indah Parwati
+    * **Program Studi:** S1 Pendidikan Matematika
+    * **Institusi:** Universitas Kristen Satya Wacana (UKSW)
+    * **Mata Kuliah:** Tes Akhir Semester (TAS) — Pemrograman Komputer
+    * **Judul Proyek:** *Smart Calculus with Python: From Mathematical Theory to Coding, Visualization, and Interactive Learning*
+    """)
+
+# --- FOOTER IDENTITAS DI BAGIAN BAWAH ---
+st.sidebar.markdown("---")
+st.sidebar.caption("SMART CALCULUS WITH PYTHON · Dikembangkan oleh Dea Indah Parwati · Universitas Kristen Satya Wacana")
